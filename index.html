@@ -75,6 +75,11 @@
             cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
         .btn-main:active { opacity: 0.9; }
+        .btn-secondary {
+            width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 14px;
+            background: white; color: #334155; font-size: 1rem; font-weight: 700;
+            cursor: pointer; margin-top: 10px;
+        }
         .btn-success { background: var(--success); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3); }
 
         /* QR obrazovka */
@@ -82,12 +87,17 @@
             background: white; border-radius: 20px; padding: 24px; text-align: center;
             box-shadow: 0 4px 15px rgba(0,0,0,0.08);
         }
-        #qrcode {
-            display: flex; justify-content: center; margin: 20px auto;
+        .qrcode-box {
+            display: flex; justify-content: center; margin: 16px auto;
             padding: 12px; background: white; border-radius: 12px;
         }
         .qr-amount { font-size: 2rem; font-weight: 800; color: #0f172a; }
-        .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; }
+        .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 12px; }
+
+        .paid-banner {
+            background: #dcfce7; border: 2px solid #16a34a; color: #14532d;
+            border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 16px;
+        }
 
         /* Platební karta */
         .bank-card {
@@ -103,7 +113,7 @@
             background: rgba(255,255,255,0.2); border: none; color: white;
             padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer;
         }
-        #reader {
+        .reader-box {
             width: 100%; border-radius: 16px; overflow: hidden; margin-bottom: 16px;
             background: #000;
         }
@@ -160,11 +170,26 @@
         </div>
 
         <div id="pos-qr-view" class="qr-panel hidden">
-            <div style="color: #64748b; font-weight: 600;">K zaplacení</div>
-            <div class="qr-amount"><span id="qr-display-amount">0</span> Kč</div>
-            <div id="qrcode"></div>
-            <div class="qr-code-id" id="qr-tx-id">Účtenka #0000</div>
-            <button class="btn-main btn-success" onclick="resetPOS()">✅ Zaplaceno / Další zákazník</button>
+            <div id="pos-waiting-view">
+                <div style="color: #64748b; font-weight: 600;">K zaplacení</div>
+                <div class="qr-amount"><span id="qr-display-amount">0</span> Kč</div>
+                <div id="qrcode" class="qrcode-box"></div>
+                <div class="qr-code-id" id="qr-tx-id">EET účtenka #0000</div>
+
+                <div id="pos-confirm-reader" class="reader-box hidden"></div>
+                <button id="btn-scan-confirm" class="btn-secondary" onclick="startConfirmScanner()">📷 Načíst potvrzení z karty</button>
+                <button class="btn-main btn-success" style="margin-top: 10px;" onclick="markAsPaid()">✅ Potvrdit zaplaceno</button>
+            </div>
+
+            <div id="pos-paid-view" class="hidden">
+                <div class="paid-banner">
+                    <div style="font-size: 3rem; margin-bottom: 6px;">🎉</div>
+                    <div style="font-size: 1.6rem; font-weight: 900;">ZAPLACENO!</div>
+                    <div style="font-size: 1.2rem; font-weight: 700; margin-top: 4px;"><span id="paid-amount">0</span> Kč</div>
+                    <div style="font-size: 0.9rem; margin-top: 6px;" id="paid-tx-id">EET účtenka #0000</div>
+                </div>
+                <button class="btn-main" onclick="resetPOS()">Další zákazník</button>
+            </div>
         </div>
     </div>
 
@@ -179,18 +204,31 @@
             </div>
         </div>
 
-        <button id="btn-scan" class="btn-main" onclick="startScanner()">📷 Zaplatit QR kódem</button>
-        <div id="reader" class="hidden"></div>
+        <button id="btn-scan" class="btn-main" onclick="startCardScanner()">📷 Zaplatit QR kódem</button>
+        <div id="reader" class="reader-box hidden"></div>
         <div id="scan-result" class="hidden"></div>
     </div>
 
     <script>
         let currentAmount = "0";
+        let activeTxId = null;
+        let activeTxAmount = 0;
         let balance = parseInt(localStorage.getItem("kids_card_balance") || "1000", 10);
         let html5QrCode = null;
+        let activeScannerElementId = null;
         let isScanning = false;
 
-        // Zvukové pípnutí přes Web Audio API (funguje bez externích zvuků)
+        // Komunikace v rámci stejného prohlížeče (např. dva taby nebo přepínání rolí)
+        const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("eet_kids_channel") : null;
+        if (channel) {
+            channel.onmessage = (event) => {
+                const msg = event.data;
+                if (msg && msg.type === "PAID" && activeTxId && String(msg.txId) === String(activeTxId)) {
+                    showPaidOnPOS(msg.amount || activeTxAmount, msg.txId);
+                }
+            };
+        }
+
         function playBeep(success = true) {
             try {
                 const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -201,8 +239,8 @@
 
                 if (success) {
                     osc.type = "sine";
-                    osc.frequency.setValueAtTime(1046.5, ctx.currentTime); // C6
-                    osc.frequency.setValueAtTime(1318.5, ctx.currentTime + 0.1); // E6
+                    osc.frequency.setValueAtTime(1046.5, ctx.currentTime);
+                    osc.frequency.setValueAtTime(1318.5, ctx.currentTime + 0.1);
                     gain.gain.setValueAtTime(0.3, ctx.currentTime);
                     osc.start();
                     osc.stop(ctx.currentTime + 0.25);
@@ -216,7 +254,6 @@
             } catch (e) { console.log("Audio error:", e); }
         }
 
-        // Navigace
         function goHome() {
             stopScanner();
             document.getElementById("screen-home").classList.remove("hidden");
@@ -244,7 +281,6 @@
             document.getElementById("btn-scan").classList.remove("hidden");
         }
 
-        // Logika pokladny
         function addDigit(d) {
             if (currentAmount.length >= 6) return;
             if (currentAmount === "0") currentAmount = d;
@@ -265,7 +301,9 @@
             if (amount <= 0) return;
 
             const txId = Math.floor(1000 + Math.random() * 9000);
-            // Data uložená v QR kódu: např. EET|150|4821
+            activeTxId = txId;
+            activeTxAmount = amount;
+
             const payload = `EET|${amount}|${txId}`;
 
             document.getElementById("qr-display-amount").innerText = amount;
@@ -282,17 +320,56 @@
                 correctLevel: QRCode.CorrectLevel.M
             });
 
+            document.getElementById("pos-paid-view").classList.add("hidden");
+            document.getElementById("pos-waiting-view").classList.remove("hidden");
+            document.getElementById("pos-confirm-reader").classList.add("hidden");
+            document.getElementById("btn-scan-confirm").classList.remove("hidden");
+
             document.getElementById("pos-input-view").classList.add("hidden");
             document.getElementById("pos-qr-view").classList.remove("hidden");
         }
 
+        function showPaidOnPOS(amount, txId) {
+            stopScanner();
+            playBeep(true);
+            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
+
+            document.getElementById("paid-amount").innerText = amount;
+            document.getElementById("paid-tx-id").innerText = `EET účtenka #${txId}`;
+            document.getElementById("pos-waiting-view").classList.add("hidden");
+            document.getElementById("pos-paid-view").classList.remove("hidden");
+        }
+
+        function markAsPaid() {
+            if (!activeTxId) return;
+            showPaidOnPOS(activeTxAmount, activeTxId);
+        }
+
         function resetPOS() {
+            stopScanner();
             clearAmount();
+            activeTxId = null;
+            activeTxAmount = 0;
             document.getElementById("pos-qr-view").classList.add("hidden");
             document.getElementById("pos-input-view").classList.remove("hidden");
         }
 
-        // Logika karty a čtečky
+        function startConfirmScanner() {
+            document.getElementById("btn-scan-confirm").classList.add("hidden");
+            runScanner("pos-confirm-reader", (decodedText) => {
+                // Očekáváme potvrzovací kód z karty: PAY|txId|amount
+                const parts = decodedText.split("|");
+                if (parts[0] === "PAY" && String(parts[1]) === String(activeTxId)) {
+                    const paidAmt = parseInt(parts[2], 10) || activeTxAmount;
+                    showPaidOnPOS(paidAmt, activeTxId);
+                } else {
+                    playBeep(false);
+                }
+            }, () => {
+                document.getElementById("btn-scan-confirm").classList.remove("hidden");
+            });
+        }
+
         function updateBalanceUI() {
             document.getElementById("card-balance").innerText = balance;
             localStorage.setItem("kids_card_balance", balance);
@@ -304,12 +381,21 @@
             playBeep(true);
         }
 
-        function startScanner() {
+        function startCardScanner() {
             document.getElementById("btn-scan").classList.add("hidden");
             document.getElementById("scan-result").classList.add("hidden");
-            document.getElementById("reader").classList.remove("hidden");
+            runScanner("reader", handleCardScan, () => {
+                document.getElementById("btn-scan").classList.remove("hidden");
+            });
+        }
 
-            html5QrCode = new Html5Qrcode("reader");
+        function runScanner(elementId, onSuccess, onFail) {
+            stopScanner();
+            const el = document.getElementById(elementId);
+            el.classList.remove("hidden");
+            activeScannerElementId = elementId;
+
+            html5QrCode = new Html5Qrcode(elementId);
             isScanning = true;
 
             html5QrCode.start(
@@ -317,34 +403,40 @@
                 { fps: 10, qrbox: { width: 220, height: 220 } },
                 (decodedText) => {
                     if (!isScanning) return;
-                    handleScan(decodedText);
+                    onSuccess(decodedText);
                 },
-                (errorMessage) => { /* ignorujeme průběžné chyby hledání */ }
-            ).catch(err => {
+                () => {}
+            ).catch(() => {
                 alert("Nepodařilo se spustit kameru. Zkontroluj oprávnění v prohlížeči.");
                 stopScanner();
-                document.getElementById("btn-scan").classList.remove("hidden");
+                if (onFail) onFail();
             });
         }
 
         function stopScanner() {
+            const elId = activeScannerElementId;
+            activeScannerElementId = null;
+
             if (html5QrCode && isScanning) {
                 isScanning = false;
-                html5QrCode.stop().then(() => {
-                    html5QrCode.clear();
-                    document.getElementById("reader").classList.add("hidden");
-                }).catch(() => {});
-            } else {
-                document.getElementById("reader").classList.add("hidden");
+                const instance = html5QrCode;
+                html5QrCode = null;
+                instance.stop().then(() => {
+                    instance.clear();
+                    if (elId) document.getElementById(elId).classList.add("hidden");
+                }).catch(() => {
+                    if (elId) document.getElementById(elId).classList.add("hidden");
+                });
+            } else if (elId) {
+                document.getElementById(elId).classList.add("hidden");
             }
         }
 
-        function handleScan(text) {
+        function handleCardScan(text) {
             stopScanner();
             const resBox = document.getElementById("scan-result");
             resBox.classList.remove("hidden", "error");
 
-            // Očekávaný formát: EET|částka|id
             const parts = text.split("|");
             if (parts[0] === "EET" && parts.length >= 2) {
                 const amount = parseInt(parts[1], 10);
@@ -356,11 +448,26 @@
                     playBeep(true);
                     if (navigator.vibrate) navigator.vibrate(150);
 
+                    if (channel) {
+                        channel.postMessage({ type: "PAID", txId: txId, amount: amount });
+                    }
+
+                    const confirmPayload = `PAY|${txId}|${amount}`;
                     resBox.innerHTML = `
-                        <div style="font-size: 2.5rem; margin-bottom: 6px;">✅</div>
+                        <div style="font-size: 2.3rem; margin-bottom: 4px;">✅</div>
                         <div style="font-size: 1.3rem; font-weight: bold;">ZAPLACENO ${amount} Kč</div>
-                        <div style="font-size: 0.9rem; margin-top: 4px;">Účtenka #${txId}</div>
+                        <div style="font-size: 0.9rem; margin-top: 2px;">Účtenka #${txId}</div>
+                        <div style="font-size: 0.85rem; margin-top: 12px; font-weight: 600;">Potvrzovací kód pro pokladnu:</div>
+                        <div id="confirm-qr" class="qrcode-box" style="margin: 8px auto 4px auto;"></div>
                     `;
+                    new QRCode(document.getElementById("confirm-qr"), {
+                        text: confirmPayload,
+                        width: 150,
+                        height: 150,
+                        colorDark: "#000000",
+                        colorLight: "#ffffff",
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
                 } else {
                     playBeep(false);
                     resBox.classList.add("error");
@@ -371,7 +478,6 @@
                     `;
                 }
             } else {
-                // Když děti naskenují jiný náhodný QR kód (třeba z krabice od mléka)
                 playBeep(true);
                 resBox.innerHTML = `
                     <div style="font-size: 2rem; margin-bottom: 6px;">📷</div>
