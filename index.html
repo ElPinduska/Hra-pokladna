@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>EET Pokladna & Karta</title>
+    <!-- Knihovny pro QR kód (generování i čtení) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #16a34a;
+            --danger: #dc2626;
+            --bg: #f1f5f9;
+            --card-bg: #ffffff;
+        }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body {
+            margin: 0; padding: 0; background: var(--bg); color: #1e293b;
+            display: flex; flex-direction: column; min-height: 100vh;
+            user-select: none;
+        }
+        .header {
+            background: #0f172a; color: white; padding: 14px 16px;
+            display: flex; justify-content: space-between; align-items: center;
+            font-weight: bold; font-size: 1.1rem;
+        }
+        .btn-back {
+            background: rgba(255,255,255,0.15); border: none; color: white;
+            padding: 6px 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer;
+        }
+        .container {
+            flex: 1; padding: 20px; max-width: 450px; width: 100%; margin: 0 auto;
+            display: flex; flex-direction: column; justify-content: center;
+        }
+        .hidden { display: none !important; }
+
+        /* Výběr role */
+        .role-card {
+            background: var(--card-bg); border-radius: 20px; padding: 30px 20px;
+            margin-bottom: 20px; text-align: center; cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06); border: 2px solid transparent;
+            transition: transform 0.1s;
+        }
+        .role-card:active { transform: scale(0.97); }
+        .role-icon { font-size: 3.5rem; margin-bottom: 10px; }
+        .role-title { font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+        .role-desc { color: #64748b; font-size: 0.95rem; }
+
+        /* Pokladna EET */
+        .display-box {
+            background: #0f172a; color: #38bdf8; border-radius: 16px;
+            padding: 20px; text-align: right; font-size: 2.5rem; font-weight: bold;
+            margin-bottom: 16px; font-variant-numeric: tabular-nums;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
+        }
+        .keypad {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;
+        }
+        .key {
+            background: white; border: none; border-radius: 14px; padding: 18px;
+            font-size: 1.5rem; font-weight: bold; color: #1e293b;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.08); cursor: pointer;
+        }
+        .key:active { background: #e2e8f0; }
+        .key-clear { background: #fee2e2; color: var(--danger); }
+        .btn-main {
+            width: 100%; padding: 18px; border: none; border-radius: 16px;
+            background: var(--primary); color: white; font-size: 1.2rem; font-weight: bold;
+            cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+        .btn-main:active { opacity: 0.9; }
+        .btn-success { background: var(--success); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3); }
+
+        /* QR obrazovka */
+        .qr-panel {
+            background: white; border-radius: 20px; padding: 24px; text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        #qrcode {
+            display: flex; justify-content: center; margin: 20px auto;
+            padding: 12px; background: white; border-radius: 12px;
+        }
+        .qr-amount { font-size: 2rem; font-weight: 800; color: #0f172a; }
+        .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; }
+
+        /* Platební karta */
+        .bank-card {
+            background: linear-gradient(135deg, #1e3a8a, #3b82f6);
+            color: white; border-radius: 20px; padding: 24px; margin-bottom: 20px;
+            box-shadow: 0 10px 20px rgba(30, 58, 138, 0.25);
+            position: relative; overflow: hidden;
+        }
+        .bank-card-label { font-size: 0.85rem; opacity: 0.8; text-transform: uppercase; letter-spacing: 1px; }
+        .bank-card-balance { font-size: 2.3rem; font-weight: 800; margin: 8px 0 18px 0; }
+        .bank-card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; opacity: 0.9; }
+        .btn-topup {
+            background: rgba(255,255,255,0.2); border: none; color: white;
+            padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer;
+        }
+        #reader {
+            width: 100%; border-radius: 16px; overflow: hidden; margin-bottom: 16px;
+            background: #000;
+        }
+        .result-box {
+            background: #dcfce7; border: 2px solid #16a34a; color: #14532d;
+            border-radius: 16px; padding: 20px; text-align: center; margin-top: 10px;
+        }
+        .result-box.error {
+            background: #fee2e2; border-color: #dc2626; color: #7f1d1d;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <span id="header-title">🏪 Dětský obchod</span>
+        <button id="btn-home" class="btn-back hidden" onclick="goHome()">Zpět</button>
+    </div>
+
+    <!-- 1. VÝBĚR ROLE -->
+    <div id="screen-home" class="container">
+        <div class="role-card" onclick="openPOS()">
+            <div class="role-icon">🧾</div>
+            <div class="role-title">Pokladna EET</div>
+            <div class="role-desc">Zadej částku a ukaž zákazníkovi QR kód</div>
+        </div>
+
+        <div class="role-card" onclick="openCard()">
+            <div class="role-icon">💳</div>
+            <div class="role-title">Platební karta</div>
+            <div class="role-desc">Namiř na QR kód a zaplať nákup</div>
+        </div>
+    </div>
+
+    <!-- 2. POKLADNA EET -->
+    <div id="screen-pos" class="container hidden">
+        <div id="pos-input-view">
+            <div class="display-box"><span id="pos-amount">0</span> Kč</div>
+            <div class="keypad">
+                <button class="key" onclick="addDigit('1')">1</button>
+                <button class="key" onclick="addDigit('2')">2</button>
+                <button class="key" onclick="addDigit('3')">3</button>
+                <button class="key" onclick="addDigit('4')">4</button>
+                <button class="key" onclick="addDigit('5')">5</button>
+                <button class="key" onclick="addDigit('6')">6</button>
+                <button class="key" onclick="addDigit('7')">7</button>
+                <button class="key" onclick="addDigit('8')">8</button>
+                <button class="key" onclick="addDigit('9')">9</button>
+                <button class="key key-clear" onclick="clearAmount()">C</button>
+                <button class="key" onclick="addDigit('0')">0</button>
+                <button class="key" onclick="backspace()">⌫</button>
+            </div>
+            <button class="btn-main" onclick="generateQR()">Vytvořit QR k platbě</button>
+        </div>
+
+        <div id="pos-qr-view" class="qr-panel hidden">
+            <div style="color: #64748b; font-weight: 600;">K zaplacení</div>
+            <div class="qr-amount"><span id="qr-display-amount">0</span> Kč</div>
+            <div id="qrcode"></div>
+            <div class="qr-code-id" id="qr-tx-id">Účtenka #0000</div>
+            <button class="btn-main btn-success" onclick="resetPOS()">✅ Zaplaceno / Další zákazník</button>
+        </div>
+    </div>
+
+    <!-- 3. PLATEBNÍ KARTA -->
+    <div id="screen-card" class="container hidden">
+        <div class="bank-card">
+            <div class="bank-card-label">Dětská banka • Zůstatek</div>
+            <div class="bank-card-balance"><span id="card-balance">1000</span> Kč</div>
+            <div class="bank-card-footer">
+                <span>•••• •••• •••• 2026</span>
+                <button class="btn-topup" onclick="topUpCard()">+ Doplnit 1000 Kč</button>
+            </div>
+        </div>
+
+        <button id="btn-scan" class="btn-main" onclick="startScanner()">📷 Zaplatit QR kódem</button>
+        <div id="reader" class="hidden"></div>
+        <div id="scan-result" class="hidden"></div>
+    </div>
+
+    <script>
+        let currentAmount = "0";
+        let balance = parseInt(localStorage.getItem("kids_card_balance") || "1000", 10);
+        let html5QrCode = null;
+        let isScanning = false;
+
+        // Zvukové pípnutí přes Web Audio API (funguje bez externích zvuků)
+        function playBeep(success = true) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (success) {
+                    osc.type = "sine";
+                    osc.frequency.setValueAtTime(1046.5, ctx.currentTime); // C6
+                    osc.frequency.setValueAtTime(1318.5, ctx.currentTime + 0.1); // E6
+                    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.25);
+                } else {
+                    osc.type = "sawtooth";
+                    osc.frequency.setValueAtTime(220, ctx.currentTime);
+                    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.35);
+                }
+            } catch (e) { console.log("Audio error:", e); }
+        }
+
+        // Navigace
+        function goHome() {
+            stopScanner();
+            document.getElementById("screen-home").classList.remove("hidden");
+            document.getElementById("screen-pos").classList.add("hidden");
+            document.getElementById("screen-card").classList.add("hidden");
+            document.getElementById("btn-home").classList.add("hidden");
+            document.getElementById("header-title").innerText = "🏪 Dětský obchod";
+        }
+
+        function openPOS() {
+            document.getElementById("screen-home").classList.add("hidden");
+            document.getElementById("screen-pos").classList.remove("hidden");
+            document.getElementById("btn-home").classList.remove("hidden");
+            document.getElementById("header-title").innerText = "🧾 Pokladna EET";
+            resetPOS();
+        }
+
+        function openCard() {
+            document.getElementById("screen-home").classList.add("hidden");
+            document.getElementById("screen-card").classList.remove("hidden");
+            document.getElementById("btn-home").classList.remove("hidden");
+            document.getElementById("header-title").innerText = "💳 Platební karta";
+            updateBalanceUI();
+            document.getElementById("scan-result").classList.add("hidden");
+            document.getElementById("btn-scan").classList.remove("hidden");
+        }
+
+        // Logika pokladny
+        function addDigit(d) {
+            if (currentAmount.length >= 6) return;
+            if (currentAmount === "0") currentAmount = d;
+            else currentAmount += d;
+            document.getElementById("pos-amount").innerText = currentAmount;
+        }
+        function clearAmount() {
+            currentAmount = "0";
+            document.getElementById("pos-amount").innerText = "0";
+        }
+        function backspace() {
+            currentAmount = currentAmount.length > 1 ? currentAmount.slice(0, -1) : "0";
+            document.getElementById("pos-amount").innerText = currentAmount;
+        }
+
+        function generateQR() {
+            const amount = parseInt(currentAmount, 10);
+            if (amount <= 0) return;
+
+            const txId = Math.floor(1000 + Math.random() * 9000);
+            // Data uložená v QR kódu: např. EET|150|4821
+            const payload = `EET|${amount}|${txId}`;
+
+            document.getElementById("qr-display-amount").innerText = amount;
+            document.getElementById("qr-tx-id").innerText = `EET účtenka #${txId}`;
+
+            const qrContainer = document.getElementById("qrcode");
+            qrContainer.innerHTML = "";
+            new QRCode(qrContainer, {
+                text: payload,
+                width: 220,
+                height: 220,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            document.getElementById("pos-input-view").classList.add("hidden");
+            document.getElementById("pos-qr-view").classList.remove("hidden");
+        }
+
+        function resetPOS() {
+            clearAmount();
+            document.getElementById("pos-qr-view").classList.add("hidden");
+            document.getElementById("pos-input-view").classList.remove("hidden");
+        }
+
+        // Logika karty a čtečky
+        function updateBalanceUI() {
+            document.getElementById("card-balance").innerText = balance;
+            localStorage.setItem("kids_card_balance", balance);
+        }
+
+        function topUpCard() {
+            balance += 1000;
+            updateBalanceUI();
+            playBeep(true);
+        }
+
+        function startScanner() {
+            document.getElementById("btn-scan").classList.add("hidden");
+            document.getElementById("scan-result").classList.add("hidden");
+            document.getElementById("reader").classList.remove("hidden");
+
+            html5QrCode = new Html5Qrcode("reader");
+            isScanning = true;
+
+            html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => {
+                    if (!isScanning) return;
+                    handleScan(decodedText);
+                },
+                (errorMessage) => { /* ignorujeme průběžné chyby hledání */ }
+            ).catch(err => {
+                alert("Nepodařilo se spustit kameru. Zkontroluj oprávnění v prohlížeči.");
+                stopScanner();
+                document.getElementById("btn-scan").classList.remove("hidden");
+            });
+        }
+
+        function stopScanner() {
+            if (html5QrCode && isScanning) {
+                isScanning = false;
+                html5QrCode.stop().then(() => {
+                    html5QrCode.clear();
+                    document.getElementById("reader").classList.add("hidden");
+                }).catch(() => {});
+            } else {
+                document.getElementById("reader").classList.add("hidden");
+            }
+        }
+
+        function handleScan(text) {
+            stopScanner();
+            const resBox = document.getElementById("scan-result");
+            resBox.classList.remove("hidden", "error");
+
+            // Očekávaný formát: EET|částka|id
+            const parts = text.split("|");
+            if (parts[0] === "EET" && parts.length >= 2) {
+                const amount = parseInt(parts[1], 10);
+                const txId = parts[2] || "0000";
+
+                if (balance >= amount) {
+                    balance -= amount;
+                    updateBalanceUI();
+                    playBeep(true);
+                    if (navigator.vibrate) navigator.vibrate(150);
+
+                    resBox.innerHTML = `
+                        <div style="font-size: 2.5rem; margin-bottom: 6px;">✅</div>
+                        <div style="font-size: 1.3rem; font-weight: bold;">ZAPLACENO ${amount} Kč</div>
+                        <div style="font-size: 0.9rem; margin-top: 4px;">Účtenka #${txId}</div>
+                    `;
+                } else {
+                    playBeep(false);
+                    resBox.classList.add("error");
+                    resBox.innerHTML = `
+                        <div style="font-size: 2.5rem; margin-bottom: 6px;">❌</div>
+                        <div style="font-size: 1.2rem; font-weight: bold;">Nedostatek peněz na kartě!</div>
+                        <div style="font-size: 0.9rem; margin-top: 4px;">Potřebuješ ${amount} Kč, máš jen ${balance} Kč.</div>
+                    `;
+                }
+            } else {
+                // Když děti naskenují jiný náhodný QR kód (třeba z krabice od mléka)
+                playBeep(true);
+                resBox.innerHTML = `
+                    <div style="font-size: 2rem; margin-bottom: 6px;">📷</div>
+                    <div style="font-size: 1.1rem; font-weight: bold;">Neznámý QR kód</div>
+                    <div style="font-size: 0.85rem; margin-top: 4px; word-break: break-all;">Obsah: ${text}</div>
+                `;
+            }
+
+            document.getElementById("btn-scan").classList.remove("hidden");
+        }
+    </script>
+</body>
+</html>
