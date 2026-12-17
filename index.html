@@ -19,32 +19,61 @@
             --bg: #f1f5f9;
             --card-bg: #ffffff;
         }
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
         body {
-            margin: 0; padding: 0; background: var(--bg); color: #1e293b;
-            display: flex; flex-direction: column; min-height: 100vh;
+            margin: 0;
+            padding: 0;
+            background: var(--bg);
+            color: #1e293b;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
             user-select: none;
         }
         .header {
-            background: #0f172a; color: white; padding: 14px 16px;
-            display: flex; justify-content: space-between; align-items: center;
-            font-weight: bold; font-size: 1.1rem;
+            background: #0f172a;
+            color: white;
+            padding: 14px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.1rem;
         }
         .btn-back {
-            background: rgba(255,255,255,0.15); border: none; color: white;
-            padding: 6px 12px; border-radius: 8px; font-size: 0.9rem; cursor: pointer;
+            background: rgba(255,255,255,0.15);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            cursor: pointer;
         }
         .container {
-            flex: 1; padding: 20px; max-width: 450px; width: 100%; margin: 0 auto;
-            display: flex; flex-direction: column; justify-content: center;
+            flex: 1;
+            padding: 20px;
+            max-width: 450px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
         }
         .hidden { display: none !important; }
 
         /* Výběr role */
         .role-card {
-            background: var(--card-bg); border-radius: 20px; padding: 30px 20px;
-            margin-bottom: 20px; text-align: center; cursor: pointer;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.06); border: 2px solid transparent;
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 30px 20px;
+            margin-bottom: 20px;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.06);
+            border: 2px solid transparent;
             transition: transform 0.1s;
         }
         .role-card:active { transform: scale(0.97); }
@@ -54,70 +83,148 @@
 
         /* Pokladna EET */
         .display-box {
-            background: #0f172a; color: #38bdf8; border-radius: 16px;
-            padding: 20px; text-align: right; font-size: 2.5rem; font-weight: bold;
-            margin-bottom: 16px; font-variant-numeric: tabular-nums;
+            background: #0f172a;
+            color: #38bdf8;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: right;
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 16px;
+            font-variant-numeric: tabular-nums;
             box-shadow: inset 0 2px 6px rgba(0,0,0,0.4);
         }
         .keypad {
-            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 16px;
         }
         .key {
-            background: white; border: none; border-radius: 14px; padding: 18px;
-            font-size: 1.5rem; font-weight: bold; color: #1e293b;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.08); cursor: pointer;
+            background: white;
+            border: none;
+            border-radius: 14px;
+            padding: 18px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #1e293b;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.08);
+            cursor: pointer;
         }
         .key:active { background: #e2e8f0; }
         .key-clear { background: #fee2e2; color: var(--danger); }
         .btn-main {
-            width: 100%; padding: 18px; border: none; border-radius: 16px;
-            background: var(--primary); color: white; font-size: 1.2rem; font-weight: bold;
-            cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+            width: 100%;
+            padding: 18px;
+            border: none;
+            border-radius: 16px;
+            background: var(--primary);
+            color: white;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
         .btn-main:active { opacity: 0.9; }
-        .btn-success { background: var(--success); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3); }
+        .btn-success {
+            background: var(--success);
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+        }
 
         /* QR obrazovka */
         .qr-panel {
-            background: white; border-radius: 20px; padding: 24px; text-align: center;
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
             box-shadow: 0 4px 15px rgba(0,0,0,0.08);
         }
         .qrcode-box {
-            display: flex; justify-content: center; margin: 16px auto;
-            padding: 12px; background: white; border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            margin: 16px auto;
+            padding: 12px;
+            background: white;
+            border-radius: 12px;
         }
         .qr-amount { font-size: 2rem; font-weight: 800; color: #0f172a; }
         .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; }
 
         .paid-banner {
-            background: #dcfce7; border: 2px solid #16a34a; color: #14532d;
-            border-radius: 16px; padding: 20px; text-align: center; margin-bottom: 16px;
+            background: #dcfce7;
+            border: 2px solid #16a34a;
+            color: #14532d;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 16px;
         }
 
         /* Platební karta */
         .bank-card {
             background: linear-gradient(135deg, #1e3a8a, #3b82f6);
-            color: white; border-radius: 20px; padding: 24px; margin-bottom: 20px;
+            color: white;
+            border-radius: 20px;
+            padding: 24px;
+            margin-bottom: 20px;
             box-shadow: 0 10px 20px rgba(30, 58, 138, 0.25);
-            position: relative; overflow: hidden;
+            position: relative;
+            overflow: hidden;
         }
-        .bank-card-label { font-size: 0.85rem; opacity: 0.8; text-transform: uppercase; letter-spacing: 1px; }
-        .bank-card-balance { font-size: 2.3rem; font-weight: 800; margin: 8px 0 18px 0; }
-        .bank-card-footer { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; opacity: 0.9; }
+        .bank-card-label {
+            font-size: 0.85rem;
+            opacity: 0.8;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .bank-card-balance {
+            font-size: 2.3rem;
+            font-weight: 800;
+            margin: 8px 0 18px 0;
+        }
+        .bank-card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
         .btn-topup {
-            background: rgba(255,255,255,0.2); border: none; color: white;
-            padding: 6px 12px; border-radius: 8px; font-size: 0.8rem; cursor: pointer;
+            background: rgba(255,255,255,0.2);
+            border: none;
+            color: white;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            cursor: pointer;
         }
         .reader-box {
-            width: 100%; border-radius: 16px; overflow: hidden; margin-bottom: 16px;
+            width: 100%;
+            border-radius: 16px;
+            overflow: hidden;
+            margin-bottom: 16px;
             background: #000;
         }
         .result-box {
-            background: #dcfce7; border: 2px solid #16a34a; color: #14532d;
-            border-radius: 16px; padding: 20px; text-align: center; margin-top: 10px;
+            background: #dcfce7;
+            border: 2px solid #16a34a;
+            color: #14532d;
+            border-radius: 16px;
+            padding: 20px;
+            text-align: center;
+            margin-top: 10px;
         }
         .result-box.error {
-            background: #fee2e2; border-color: #dc2626; color: #7f1d1d;
+            background: #fee2e2;
+            border-color: #dc2626;
+            color: #7f1d1d;
+        }
+        .sync-status {
+            margin-top: 10px;
+            font-size: 0.85rem;
+            padding: 6px 10px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.75);
         }
     </style>
 </head>
@@ -203,8 +310,6 @@
     </div>
 
     <script>
-        // SEM VLOŽ SVOJI FIREBASE REALTIME DATABASE URL (bez lomítka na konci)
-        // Např.: const FIREBASE_DB_URL = "https://hra-pokladna-default-rtdb.europe-west1.firebasedatabase.app/";
         const FIREBASE_DB_URL = "https://hra-pokladna-default-rtdb.europe-west1.firebasedatabase.app";
 
         let currentAmount = "0";
@@ -215,7 +320,6 @@
         let html5QrCode = null;
         let isScanning = false;
 
-        // Komunikace v rámci stejného prohlížeče (např. přepínání rolí)
         const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("eet_kids_channel") : null;
         if (channel) {
             channel.onmessage = (event) => {
@@ -251,12 +355,17 @@
             } catch (e) { console.log("Audio error:", e); }
         }
 
-        // Pomocná funkce pro Firebase s krátkým timeoutem (aby offline nic neviselo)
+        // Vrací objekt { ok: boolean, data: any, info: string }
         async function fbRequest(path, method = "GET", body = null) {
-            if (!FIREBASE_DB_URL || !navigator.onLine) return null;
+            if (!FIREBASE_DB_URL) {
+                return { ok: false, data: null, info: "Chybí FIREBASE_DB_URL" };
+            }
+            if (!navigator.onLine) {
+                return { ok: false, data: null, info: "Zařízení je offline" };
+            }
             const base = FIREBASE_DB_URL.replace(/\/+$/, "");
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 1800);
+            const timer = setTimeout(() => controller.abort(), 3500);
             try {
                 const opts = { method, signal: controller.signal };
                 if (body !== null) {
@@ -265,11 +374,15 @@
                 }
                 const res = await fetch(`${base}/eet_tx/${path}.json`, opts);
                 clearTimeout(timer);
-                if (!res.ok) return null;
-                return await res.json();
+                if (!res.ok) {
+                    return { ok: false, data: null, info: `HTTP ${res.status}` };
+                }
+                const data = await res.json();
+                return { ok: true, data, info: "OK" };
             } catch (e) {
                 clearTimeout(timer);
-                return null;
+                const msg = (e && e.name === "AbortError") ? "Timeout spojení" : (e && e.message ? e.message : "Chyba sítě");
+                return { ok: false, data: null, info: msg };
             }
         }
 
@@ -279,10 +392,10 @@
 
             pollTimer = setInterval(async () => {
                 if (!activeTxId || String(activeTxId) !== String(txId)) return;
-                const data = await fbRequest(txId, "GET");
-                if (data && data.paid === true) {
+                const res = await fbRequest(txId, "GET");
+                if (res.ok && res.data && res.data.paid === true) {
                     stopPollingTx();
-                    showPaidOnPOS(data.amount || expectedAmount, txId);
+                    showPaidOnPOS(res.data.amount || expectedAmount, txId);
                 }
             }, 1200);
         }
@@ -337,7 +450,7 @@
             document.getElementById("pos-amount").innerText = currentAmount;
         }
 
-        function generateQR() {
+        async function generateQR() {
             const amount = parseInt(currentAmount, 10);
             if (amount <= 0) return;
 
@@ -366,13 +479,11 @@
             document.getElementById("pos-input-view").classList.add("hidden");
             document.getElementById("pos-qr-view").classList.remove("hidden");
 
-            // Pokud je online a nastavené Firebase, zaregistrujeme transakci a začneme čekat na zaplacení
-            fbRequest(txId, "PUT", { amount: amount, paid: false, createdAt: Date.now() });
+            await fbRequest(txId, "PUT", { amount: amount, paid: false, createdAt: Date.now() });
             startPollingTx(txId, amount);
         }
 
         function showPaidOnPOS(amount, txId) {
-            // Zabráníme dvojímu spuštění, pokud už je zobrazeno
             if (!document.getElementById("pos-paid-view").classList.contains("hidden")) return;
 
             stopPollingTx();
@@ -452,7 +563,7 @@
         async function handleCardScan(text) {
             stopScanner();
             const resBox = document.getElementById("scan-result");
-            resBox.classList.remove("hidden", "error");
+            resBox.className = "result-box";
 
             const parts = text.split("|");
             if (parts[0] === "EET" && parts.length >= 2) {
@@ -469,13 +580,21 @@
                         channel.postMessage({ type: "PAID", txId: txId, amount: amount });
                     }
 
-                    // Pokud je online a nastavené Firebase, označíme transakci jako zaplacenou
-                    await fbRequest(txId, "PATCH", { paid: true, amount: amount, paidAt: Date.now() });
+                    const paidPayload = { paid: true, amount: amount, paidAt: Date.now() };
+                    let syncRes = await fbRequest(txId, "PATCH", paidPayload);
+                    if (!syncRes.ok) {
+                        syncRes = await fbRequest(txId, "PUT", paidPayload);
+                    }
+
+                    const syncText = syncRes.ok
+                        ? `Firebase: potvrzeno (#${txId})`
+                        : `Firebase: NEULOŽENO (${syncRes.info})`;
 
                     resBox.innerHTML = `
                         <div style="font-size: 2.5rem; margin-bottom: 6px;">✅</div>
                         <div style="font-size: 1.3rem; font-weight: bold;">ZAPLACENO ${amount} Kč</div>
                         <div style="font-size: 0.9rem; margin-top: 4px;">Účtenka #${txId}</div>
+                        <div class="sync-status">${syncText}</div>
                     `;
                 } else {
                     playBeep(false);
