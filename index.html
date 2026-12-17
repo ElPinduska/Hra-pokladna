@@ -219,13 +219,6 @@
             border-color: #dc2626;
             color: #7f1d1d;
         }
-        .sync-status {
-            margin-top: 10px;
-            font-size: 0.85rem;
-            padding: 6px 10px;
-            border-radius: 8px;
-            background: rgba(255,255,255,0.75);
-        }
     </style>
 </head>
 <body>
@@ -355,7 +348,6 @@
             } catch (e) { console.log("Audio error:", e); }
         }
 
-        // Vrací objekt { ok: boolean, data: any, info: string }
         async function fbRequest(path, method = "GET", body = null) {
             if (!FIREBASE_DB_URL) {
                 return { ok: false, data: null, info: "Chybí FIREBASE_DB_URL" };
@@ -583,18 +575,13 @@
                     const paidPayload = { paid: true, amount: amount, paidAt: Date.now() };
                     let syncRes = await fbRequest(txId, "PATCH", paidPayload);
                     if (!syncRes.ok) {
-                        syncRes = await fbRequest(txId, "PUT", paidPayload);
+                        await fbRequest(txId, "PUT", paidPayload);
                     }
-
-                    const syncText = syncRes.ok
-                        ? `Firebase: potvrzeno (#${txId})`
-                        : `Firebase: NEULOŽENO (${syncRes.info})`;
 
                     resBox.innerHTML = `
                         <div style="font-size: 2.5rem; margin-bottom: 6px;">✅</div>
                         <div style="font-size: 1.3rem; font-weight: bold;">ZAPLACENO ${amount} Kč</div>
                         <div style="font-size: 0.9rem; margin-top: 4px;">Účtenka #${txId}</div>
-                        <div class="sync-status">${syncText}</div>
                     `;
                 } else {
                     playBeep(false);
