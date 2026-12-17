@@ -75,11 +75,6 @@
             cursor: pointer; box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
         .btn-main:active { opacity: 0.9; }
-        .btn-secondary {
-            width: 100%; padding: 14px; border: 2px solid #cbd5e1; border-radius: 14px;
-            background: white; color: #334155; font-size: 1rem; font-weight: 700;
-            cursor: pointer; margin-top: 10px;
-        }
         .btn-success { background: var(--success); box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3); }
 
         /* QR obrazovka */
@@ -92,7 +87,7 @@
             padding: 12px; background: white; border-radius: 12px;
         }
         .qr-amount { font-size: 2rem; font-weight: 800; color: #0f172a; }
-        .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 12px; }
+        .qr-code-id { font-size: 0.85rem; color: #94a3b8; margin-bottom: 16px; }
 
         .paid-banner {
             background: #dcfce7; border: 2px solid #16a34a; color: #14532d;
@@ -176,9 +171,7 @@
                 <div id="qrcode" class="qrcode-box"></div>
                 <div class="qr-code-id" id="qr-tx-id">EET účtenka #0000</div>
 
-                <div id="pos-confirm-reader" class="reader-box hidden"></div>
-                <button id="btn-scan-confirm" class="btn-secondary" onclick="startConfirmScanner()">📷 Načíst potvrzení z karty</button>
-                <button class="btn-main btn-success" style="margin-top: 10px;" onclick="markAsPaid()">✅ Potvrdit zaplaceno</button>
+                <button class="btn-main btn-success" onclick="markAsPaid()">✅ Potvrdit zaplaceno</button>
             </div>
 
             <div id="pos-paid-view" class="hidden">
@@ -210,15 +203,19 @@
     </div>
 
     <script>
+        // SEM VLOŽ SVOJI FIREBASE REALTIME DATABASE URL (bez lomítka na konci)
+        // Např.: const FIREBASE_DB_URL = "https://hra-pokladna-default-rtdb.europe-west1.firebasedatabase.app/";
+        const FIREBASE_DB_URL = "";
+
         let currentAmount = "0";
         let activeTxId = null;
         let activeTxAmount = 0;
+        let pollTimer = null;
         let balance = parseInt(localStorage.getItem("kids_card_balance") || "1000", 10);
         let html5QrCode = null;
-        let activeScannerElementId = null;
         let isScanning = false;
 
-        // Komunikace v rámci stejného prohlížeče (např. dva taby nebo přepínání rolí)
+        // Komunikace v rámci stejného prohlížeče (např. přepínání rolí)
         const channel = ("BroadcastChannel" in window) ? new BroadcastChannel("eet_kids_channel") : null;
         if (channel) {
             channel.onmessage = (event) => {
@@ -254,8 +251,52 @@
             } catch (e) { console.log("Audio error:", e); }
         }
 
+        // Pomocná funkce pro Firebase s krátkým timeoutem (aby offline nic neviselo)
+        async function fbRequest(path, method = "GET", body = null) {
+            if (!FIREBASE_DB_URL || !navigator.onLine) return null;
+            const base = FIREBASE_DB_URL.replace(/\/+$/, "");
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 1800);
+            try {
+                const opts = { method, signal: controller.signal };
+                if (body !== null) {
+                    opts.headers = { "Content-Type": "application/json" };
+                    opts.body = JSON.stringify(body);
+                }
+                const res = await fetch(`${base}/eet_tx/${path}.json`, opts);
+                clearTimeout(timer);
+                if (!res.ok) return null;
+                return await res.json();
+            } catch (e) {
+                clearTimeout(timer);
+                return null;
+            }
+        }
+
+        function startPollingTx(txId, expectedAmount) {
+            stopPollingTx();
+            if (!FIREBASE_DB_URL) return;
+
+            pollTimer = setInterval(async () => {
+                if (!activeTxId || String(activeTxId) !== String(txId)) return;
+                const data = await fbRequest(txId, "GET");
+                if (data && data.paid === true) {
+                    stopPollingTx();
+                    showPaidOnPOS(data.amount || expectedAmount, txId);
+                }
+            }, 1200);
+        }
+
+        function stopPollingTx() {
+            if (pollTimer) {
+                clearInterval(pollTimer);
+                pollTimer = null;
+            }
+        }
+
         function goHome() {
             stopScanner();
+            stopPollingTx();
             document.getElementById("screen-home").classList.remove("hidden");
             document.getElementById("screen-pos").classList.add("hidden");
             document.getElementById("screen-card").classList.add("hidden");
@@ -322,15 +363,19 @@
 
             document.getElementById("pos-paid-view").classList.add("hidden");
             document.getElementById("pos-waiting-view").classList.remove("hidden");
-            document.getElementById("pos-confirm-reader").classList.add("hidden");
-            document.getElementById("btn-scan-confirm").classList.remove("hidden");
-
             document.getElementById("pos-input-view").classList.add("hidden");
             document.getElementById("pos-qr-view").classList.remove("hidden");
+
+            // Pokud je online a nastavené Firebase, zaregistrujeme transakci a začneme čekat na zaplacení
+            fbRequest(txId, "PUT", { amount: amount, paid: false, createdAt: Date.now() });
+            startPollingTx(txId, amount);
         }
 
         function showPaidOnPOS(amount, txId) {
-            stopScanner();
+            // Zabráníme dvojímu spuštění, pokud už je zobrazeno
+            if (!document.getElementById("pos-paid-view").classList.contains("hidden")) return;
+
+            stopPollingTx();
             playBeep(true);
             if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
@@ -346,28 +391,12 @@
         }
 
         function resetPOS() {
-            stopScanner();
+            stopPollingTx();
             clearAmount();
             activeTxId = null;
             activeTxAmount = 0;
             document.getElementById("pos-qr-view").classList.add("hidden");
             document.getElementById("pos-input-view").classList.remove("hidden");
-        }
-
-        function startConfirmScanner() {
-            document.getElementById("btn-scan-confirm").classList.add("hidden");
-            runScanner("pos-confirm-reader", (decodedText) => {
-                // Očekáváme potvrzovací kód z karty: PAY|txId|amount
-                const parts = decodedText.split("|");
-                if (parts[0] === "PAY" && String(parts[1]) === String(activeTxId)) {
-                    const paidAmt = parseInt(parts[2], 10) || activeTxAmount;
-                    showPaidOnPOS(paidAmt, activeTxId);
-                } else {
-                    playBeep(false);
-                }
-            }, () => {
-                document.getElementById("btn-scan-confirm").classList.remove("hidden");
-            });
         }
 
         function updateBalanceUI() {
@@ -384,18 +413,9 @@
         function startCardScanner() {
             document.getElementById("btn-scan").classList.add("hidden");
             document.getElementById("scan-result").classList.add("hidden");
-            runScanner("reader", handleCardScan, () => {
-                document.getElementById("btn-scan").classList.remove("hidden");
-            });
-        }
+            document.getElementById("reader").classList.remove("hidden");
 
-        function runScanner(elementId, onSuccess, onFail) {
-            stopScanner();
-            const el = document.getElementById(elementId);
-            el.classList.remove("hidden");
-            activeScannerElementId = elementId;
-
-            html5QrCode = new Html5Qrcode(elementId);
+            html5QrCode = new Html5Qrcode("reader");
             isScanning = true;
 
             html5QrCode.start(
@@ -403,36 +423,33 @@
                 { fps: 10, qrbox: { width: 220, height: 220 } },
                 (decodedText) => {
                     if (!isScanning) return;
-                    onSuccess(decodedText);
+                    handleCardScan(decodedText);
                 },
                 () => {}
             ).catch(() => {
                 alert("Nepodařilo se spustit kameru. Zkontroluj oprávnění v prohlížeči.");
                 stopScanner();
-                if (onFail) onFail();
+                document.getElementById("btn-scan").classList.remove("hidden");
             });
         }
 
         function stopScanner() {
-            const elId = activeScannerElementId;
-            activeScannerElementId = null;
-
             if (html5QrCode && isScanning) {
                 isScanning = false;
                 const instance = html5QrCode;
                 html5QrCode = null;
                 instance.stop().then(() => {
                     instance.clear();
-                    if (elId) document.getElementById(elId).classList.add("hidden");
+                    document.getElementById("reader").classList.add("hidden");
                 }).catch(() => {
-                    if (elId) document.getElementById(elId).classList.add("hidden");
+                    document.getElementById("reader").classList.add("hidden");
                 });
-            } else if (elId) {
-                document.getElementById(elId).classList.add("hidden");
+            } else {
+                document.getElementById("reader").classList.add("hidden");
             }
         }
 
-        function handleCardScan(text) {
+        async function handleCardScan(text) {
             stopScanner();
             const resBox = document.getElementById("scan-result");
             resBox.classList.remove("hidden", "error");
@@ -452,22 +469,14 @@
                         channel.postMessage({ type: "PAID", txId: txId, amount: amount });
                     }
 
-                    const confirmPayload = `PAY|${txId}|${amount}`;
+                    // Pokud je online a nastavené Firebase, označíme transakci jako zaplacenou
+                    await fbRequest(txId, "PATCH", { paid: true, amount: amount, paidAt: Date.now() });
+
                     resBox.innerHTML = `
-                        <div style="font-size: 2.3rem; margin-bottom: 4px;">✅</div>
+                        <div style="font-size: 2.5rem; margin-bottom: 6px;">✅</div>
                         <div style="font-size: 1.3rem; font-weight: bold;">ZAPLACENO ${amount} Kč</div>
-                        <div style="font-size: 0.9rem; margin-top: 2px;">Účtenka #${txId}</div>
-                        <div style="font-size: 0.85rem; margin-top: 12px; font-weight: 600;">Potvrzovací kód pro pokladnu:</div>
-                        <div id="confirm-qr" class="qrcode-box" style="margin: 8px auto 4px auto;"></div>
+                        <div style="font-size: 0.9rem; margin-top: 4px;">Účtenka #${txId}</div>
                     `;
-                    new QRCode(document.getElementById("confirm-qr"), {
-                        text: confirmPayload,
-                        width: 150,
-                        height: 150,
-                        colorDark: "#000000",
-                        colorLight: "#ffffff",
-                        correctLevel: QRCode.CorrectLevel.M
-                    });
                 } else {
                     playBeep(false);
                     resBox.classList.add("error");
